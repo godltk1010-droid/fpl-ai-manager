@@ -1,0 +1,765 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    /* Football Pitch Graphic - Dark Green Tactic Board Background */
+    .pitch-container {
+        position: relative;
+        background: radial-gradient(circle at center, #1b492b 0%, #0d2817 100%);
+        border: 3px solid rgba(255, 255, 255, 0.15);
+        border-radius: 24px;
+        box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.6);
+        overflow: hidden;
+        aspect-ratio: 4 / 5;
+    }
+    /* Pitch markings */
+    .pitch-line-center {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: rgba(255, 255, 255, 0.1);
+        transform: translateY(-50%);
+    }
+    .pitch-circle-center {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 120px;
+        height: 120px;
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+    }
+    .pitch-penalty-top {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 50%;
+        height: 15%;
+        border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+        border-left: 2px solid rgba(255, 255, 255, 0.1);
+        border-right: 2px solid rgba(255, 255, 255, 0.1);
+        transform: translateX(-50%);
+    }
+    .pitch-penalty-bottom {
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        width: 50%;
+        height: 15%;
+        border-top: 2px solid rgba(255, 255, 255, 0.1);
+        border-left: 2px solid rgba(255, 255, 255, 0.1);
+        border-right: 2px solid rgba(255, 255, 255, 0.1);
+        transform: translateX(-50%);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <!-- Top Summary Banner -->
+    <div class="glass-panel p-6 rounded-3xl relative overflow-hidden flex flex-wrap gap-6 items-center justify-between bg-white shadow-2xl">
+        <!-- Subtle Gold Glow -->
+        <div class="absolute -bottom-16 -left-16 w-48 h-48 bg-brand-gold rounded-full filter blur-[80px] opacity-15"></div>
+        <div class="flex items-center gap-4 relative z-10">
+            <a href="/" class="bg-slate-100 hover:bg-slate-200 border border-slate-200 text-brand-teal p-3 rounded-2xl transition-colors">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-black tracking-tight text-brand-teal">AI 대리 감독 추천 리포트</h1>
+                <p class="text-xs md:text-sm text-slate-500 font-medium">당신의 스쿼드 상태 분석 완료 및 라운드 라인업 추천</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap gap-4 md:gap-8 text-center md:text-left relative z-10">
+            <div>
+                <span class="block text-xs uppercase tracking-wider font-extrabold text-slate-500">스쿼드 총 가치</span>
+                <span class="text-xl md:text-2xl font-extrabold text-brand-teal">${{ squad_value }}M</span>
+            </div>
+            <div>
+                <span class="block text-xs uppercase tracking-wider font-extrabold text-slate-500">남은 예산</span>
+                <span class="text-xl md:text-2xl font-extrabold text-brand-gold-dark">${{ remaining_budget }}M</span>
+            </div>
+            <div>
+                <span class="block text-xs uppercase tracking-wider font-extrabold text-slate-500">포메이션</span>
+                <span class="text-xl md:text-2xl font-extrabold text-brand-teal" id="stat-formation">{{ formation }}</span>
+            </div>
+            <div>
+                <span class="block text-xs uppercase tracking-wider font-extrabold text-slate-500">추천 주장 (C)</span>
+                <span class="text-xl md:text-2xl font-extrabold text-brand-gold-dark" id="stat-captain">
+                    {{ captain.web_name_ko if captain else '-' }}
+                </span>
+    </div>
+
+    <!-- Weekend Expected Points Simulator -->
+    <div class="glass-panel p-6 rounded-3xl bg-white shadow-2xl space-y-4 border border-slate-100 relative overflow-hidden">
+        <!-- Golden backdrop decoration -->
+        <div class="absolute -top-16 -right-16 w-36 h-36 bg-brand-gold rounded-full filter blur-[70px] opacity-10"></div>
+        
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h3 class="text-lg font-black text-brand-teal flex items-center">
+                    <i class="fa-solid fa-wand-magic-sparkles text-brand-gold mr-2"></i> 주말 예상 포인트 시뮬레이터
+                </h3>
+                <p class="text-xs text-slate-500 font-medium mt-1">FPL 차기 라운드 예상 기대 포인트(ep_next)를 기반으로 선발 11명의 총합을 시뮬레이션합니다. (주장 2배 가중치 반영)</p>
+            </div>
+            <div class="flex items-baseline gap-1 md:text-right">
+                <span id="sim-points-val" class="text-4xl md:text-5xl font-black text-brand-teal">{{ expected_points }}</span>
+                <span class="text-sm font-bold text-slate-500">점</span>
+            </div>
+        </div>
+        
+        <!-- Gauge bar -->
+        <div class="space-y-2">
+            <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden border border-slate-200">
+                <div id="sim-gauge-bar" class="bg-gradient-to-r from-brand-teal to-brand-gold h-full rounded-full transition-all duration-1000 ease-out" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">
+                <span>0점</span>
+                <span>40점 (보통)</span>
+                <span>70점 (대박)</span>
+                <span>100점</span>
+            </div>
+        </div>
+        
+        <!-- Interactive comment banner -->
+        <div id="sim-comment-container" class="rounded-2xl p-4 border transition-all duration-500 font-semibold text-sm flex items-center gap-3">
+            <span id="sim-comment-icon"></span>
+            <span id="sim-comment-text" class="leading-relaxed"></span>
+        </div>
+    </div>
+
+    <!-- Tabs Navigation Menu -->
+    <div class="flex border-b border-slate-200 mb-6 bg-white/40 backdrop-blur-sm rounded-t-3xl px-4">
+        <button id="tab-lineup-btn" class="px-6 py-4 border-b-2 text-sm font-black transition-all focus:outline-none flex items-center gap-2">
+            <i class="fa-solid fa-futbol text-brand-teal"></i> 라인업 & 이적 분석
+        </button>
+        <button id="tab-spy-btn" class="px-6 py-4 border-b-2 text-sm font-black transition-all focus:outline-none flex items-center gap-2">
+            <i class="fa-solid fa-user-secret text-brand-gold-dark"></i> 라이벌 스파이 리포트
+        </button>
+    </div>
+
+    <!-- TAB 1 VIEW: Lineup & Transfers -->
+    <div id="lineup-view" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Left: Best 11 Pitch Visualization -->
+        <div class="lg:col-span-7 space-y-4">
+            <div class="flex justify-between items-center bg-white/75 backdrop-blur-sm p-3 rounded-2xl border border-slate-100 shadow-sm">
+                <h2 class="text-lg font-bold tracking-tight text-brand-teal flex items-center gap-2">
+                    <i class="fa-solid fa-circle-nodes text-brand-gold"></i> 선발 라인업 (Best 11)
+                </h2>
+                
+                <!-- Formation Selector -->
+                <div class="flex items-center gap-2">
+                    <label for="formation-selector" class="text-xs font-bold text-slate-500 uppercase tracking-wider">포메이션:</label>
+                    <select id="formation-selector" class="player-select bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-black text-brand-teal focus:outline-none focus:border-brand-teal cursor-pointer">
+                        <option value="AI">AI 최적 포메이션</option>
+                        <option value="3-4-3">3-4-3</option>
+                        <option value="3-5-2">3-5-2</option>
+                        <option value="4-4-2">4-4-2</option>
+                        <option value="4-3-3">4-3-3</option>
+                        <option value="4-5-1">4-5-1</option>
+                        <option value="5-3-2">5-3-2</option>
+                        <option value="5-4-1">5-4-1</option>
+                        <option value="5-2-3">5-2-3</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="pitch-container p-4 flex flex-col justify-between select-none">
+                <!-- Lines -->
+                <div class="pitch-line-center"></div>
+                <div class="pitch-circle-center"></div>
+                <div class="pitch-penalty-top"></div>
+                <div class="pitch-penalty-bottom"></div>
+                
+                <!-- Player Rows (FWD -> MID -> DEF -> GK) -->
+                <div class="relative z-10 h-full flex flex-col justify-around py-4">
+                    
+                    <!-- 1. Forwards Row -->
+                    <div id="row-fwd" class="flex justify-around items-center min-h-[90px]">
+                        {% for p in starting_11 if p.position_name == 'FWD' %}
+                            {{ player_card(p) }}
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- 2. Midfielders Row -->
+                    <div id="row-mid" class="flex justify-around items-center min-h-[90px]">
+                        {% for p in starting_11 if p.position_name == 'MID' %}
+                            {{ player_card(p) }}
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- 3. Defenders Row -->
+                    <div id="row-def" class="flex justify-around items-center min-h-[90px]">
+                        {% for p in starting_11 if p.position_name == 'DEF' %}
+                            {{ player_card(p) }}
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- 4. Goalkeeper Row -->
+                    <div id="row-gk" class="flex justify-around items-center min-h-[90px]">
+                        {% for p in starting_11 if p.position_name == 'GKP' %}
+                            {{ player_card(p) }}
+                        {% endfor %}
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: AI Transfers & Bench -->
+        <div class="lg:col-span-5 space-y-8">
+            
+            <!-- AI Transfer Recommendations -->
+            <div class="space-y-4">
+                <h2 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                    <i class="fa-solid fa-robot text-brand-gold"></i> AI 이적 추천 알고리즘 분석
+                </h2>
+                
+                <div class="space-y-4">
+                    {% if not transfer_recommendations %}
+                    <div class="glass-panel p-6 rounded-2xl text-center bg-white shadow-xl">
+                        <i class="fa-solid fa-circle-check text-brand-teal text-3xl mb-3"></i>
+                        <h4 class="font-bold text-brand-teal">현재 스쿼드가 매우 우수합니다!</h4>
+                        <p class="text-xs text-slate-500 mt-1">부상자나 특출난 저조 폼을 가진 선수가 없습니다. 스쿼드 유지를 추천합니다.</p>
+                    </div>
+                    {% else %}
+                        {% for rec in transfer_recommendations %}
+                        <div class="glass-panel p-5 rounded-3xl border-l-4 border-l-brand-gold bg-white shadow-xl space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[10px] bg-brand-gold/15 text-brand-gold-dark border border-brand-gold/20 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider">
+                                    {{ rec.reason }}
+                                </span>
+                                <span class="text-xs text-slate-400 font-semibold">추천 이적 {{ loop.index }}</span>
+                            </div>
+                            
+                            <!-- Transfer Card Compare -->
+                            <div class="flex items-center justify-between gap-2">
+                                <!-- OUT Player -->
+                                <div class="w-[45%] bg-slate-50 border border-slate-200 p-3 rounded-2xl text-center flex flex-col items-center">
+                                    <span class="text-[10px] text-red-500 font-extrabold uppercase tracking-widest block mb-1">방출 대상 (OUT)</span>
+                                    <!-- Player Face Portrait -->
+                                    <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-200 bg-slate-50 mb-1.5">
+                                        <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p{{ rec.player_out.code }}.png" alt="{{ rec.player_out.web_name }}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_{{ (rec.player_out.id % 4) + 1 }}.png';">
+                                    </div>
+                                    <h5 class="font-bold text-xs truncate text-slate-800 w-full" title="{{ rec.player_out.web_name_ko }}">{{ rec.player_out.web_name_ko }}</h5>
+                                    <p class="text-[10px] text-slate-500">{{ rec.player_out.team_short_name_ko }} · {{ rec.player_out.position_name_ko }}</p>
+                                    <div class="flex justify-around items-center w-full mt-2 pt-1.5 border-t border-slate-100">
+                                        <span class="text-xs text-slate-600 font-bold">${{ rec.player_out.cost }}M</span>
+                                        <span class="text-xs text-red-500 font-bold">F: {{ rec.player_out.form }}</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="text-slate-400 text-lg">
+                                    <i class="fa-solid fa-arrow-right-arrow-left text-brand-gold animate-pulse"></i>
+                                </div>
+                                
+                                <!-- IN Player (Top option) -->
+                                {% set best_rep = rec.replacements[0] %}
+                                <div class="w-[45%] bg-slate-50 border border-slate-200 p-3 rounded-2xl text-center flex flex-col items-center">
+                                    <span class="text-[10px] text-brand-teal font-extrabold uppercase tracking-widest block mb-1">영입 추천 (IN)</span>
+                                    <!-- Player Face Portrait -->
+                                    <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-200 bg-slate-50 mb-1.5">
+                                        <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p{{ best_rep.player.code }}.png" alt="{{ best_rep.player.web_name }}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_{{ (best_rep.player.id % 4) + 1 }}.png';">
+                                    </div>
+                                    <h5 class="font-bold text-xs truncate text-slate-800 w-full" title="{{ best_rep.player.web_name_ko }}">{{ best_rep.player.web_name_ko }}</h5>
+                                    <p class="text-[10px] text-slate-500">{{ best_rep.player.team_short_name_ko }} · {{ best_rep.player.position_name_ko }}</p>
+                                    <div class="flex justify-around items-center w-full mt-2 pt-1.5 border-t border-slate-100">
+                                        <span class="text-xs text-slate-600 font-bold">${{ best_rep.player.cost }}M</span>
+                                        <span class="text-xs text-brand-teal font-bold">F: {{ best_rep.player.form }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Benefits details -->
+                            <div class="bg-slate-100 rounded-xl p-3 flex justify-between items-center text-xs">
+                                <div>
+                                    <span class="text-slate-500 font-semibold">예산 변화:</span>
+                                    <span class="font-black ml-1 {% if best_rep.cost_diff > 0 %}text-red-500{% else %}text-brand-teal{% endif %}">
+                                        {% if best_rep.cost_diff > 0 %}+{% endif %}{{ best_rep.cost_diff }}M
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 font-semibold">최근 Form 변화:</span>
+                                    <span class="text-brand-teal font-black ml-1">
+                                        +{{ best_rep.form_diff }}
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            <!-- Alternative replacements -->
+                            {% if rec.replacements|length > 1 %}
+                            <div class="pt-2 border-t border-slate-100 space-y-1">
+                                <span class="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider block">기타 고려 대체 선수:</span>
+                                <div class="space-y-1 text-xs">
+                                    {% for alt in rec.replacements[1:] %}
+                                    <div class="flex justify-between items-center text-slate-700 bg-slate-50 border border-slate-100 px-3 py-1.5 rounded-xl">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <div class="w-6 h-6 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex-shrink-0">
+                                                <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p{{ alt.player.code }}.png" alt="{{ alt.player.web_name }}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_{{ (alt.player.id % 4) + 1 }}.png';">
+                                            </div>
+                                            <span class="font-bold truncate">{{ alt.player.web_name_ko }} ({{ alt.player.team_short_name_ko }})</span>
+                                        </div>
+                                        <div class="space-x-2 flex-shrink-0">
+                                            <span class="text-slate-500">${{ alt.player.cost }}M</span>
+                                            <span class="text-brand-teal font-bold">F: {{ alt.player.form }} (+{{ alt.form_diff }})</span>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Bench players -->
+            <div class="space-y-4">
+                <h2 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                    <i class="fa-solid fa-users text-brand-gold"></i> 후보 명단 (Bench)
+                </h2>
+                
+                <div class="grid grid-cols-2 gap-4" id="bench-container">
+                    {% for p in bench %}
+                    <div class="glass-panel p-3.5 rounded-2xl flex items-center gap-3 border-l-4 {% if p.position_name == 'GKP' %}border-l-brand-teal{% elif p.position_name == 'DEF' %}border-l-brand-gold{% elif p.position_name == 'MID' %}border-l-brand-teal-light{% else %}border-l-brand-gold-dark{% endif %} bg-white shadow-xl">
+                        <div class="bg-slate-100 p-2 rounded-xl text-center min-w-[32px]">
+                            <span class="text-[9px] block text-slate-500 font-black">SUB</span>
+                            <span class="text-xs font-bold text-slate-700">{{ loop.index }}</span>
+                        </div>
+                        <!-- Circular Player Face Portrait -->
+                        <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex-shrink-0">
+                            <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p{{ p.code }}.png" alt="{{ p.web_name }}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_{{ (p.id % 4) + 1 }}.png';">
+                        </div>
+                        <div class="min-w-0 flex-grow">
+                            <h5 class="font-bold text-xs md:text-sm truncate text-slate-800" title="{{ p.web_name_ko }}">{{ p.web_name_ko }}</h5>
+                            <div class="flex items-center justify-between mt-1 text-[10px] text-slate-500">
+                                <span>{{ p.team_short_name_ko }} · {{ p.position_name_ko }}</span>
+                                <span class="text-brand-teal font-bold">F: {{ p.form }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <!-- TAB 2 VIEW: Rival Spy Report -->
+    <div id="spy-view" class="hidden space-y-8">
+        
+        <!-- Entry ID Input Panel -->
+        <div class="glass-panel p-6 rounded-3xl relative overflow-hidden bg-white shadow-2xl">
+            <div class="absolute -top-12 -right-12 w-48 h-48 bg-brand-gold rounded-full filter blur-[90px] opacity-10"></div>
+            
+            <h3 class="text-lg font-bold mb-3 flex items-center gap-2 text-brand-teal">
+                <i class="fa-solid fa-user-secret text-brand-gold"></i> 라이벌 스쿼드 침투 분석 (Rival Spy)
+            </h3>
+            <p class="text-xs text-slate-500 mb-6 leading-relaxed">
+                분석하려는 미니리그 경쟁자(라이벌)의 FPL Entry ID를 입력하세요. 공식 API 서버로부터 실시간 스쿼드를 로드하여 즉각 비교 분석합니다.<br>
+                * FPL ID는 FPL 홈페이지의 'Points' 또는 'My Team' 탭 접속 시 브라우저 주소창에 표시되는 숫자(예: `https://fantasy.premierleague.com/entry/12345/event/...` 의 `12345`)입니다.
+            </p>
+            
+            <form action="/dashboard" method="POST" class="flex flex-col sm:flex-row gap-3">
+                <!-- Preserve current user squad & budget states via hidden fields -->
+                {% for p in squad_players %}
+                    <input type="hidden" name="player_{{ p.id }}" value="{{ p.id }}">
+                {% endfor %}
+                <input type="hidden" name="budget" value="{{ remaining_budget }}">
+                
+                <div class="relative flex-grow">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-hashtag text-sm"></i>
+                    </div>
+                    <input type="text" name="rival_id" value="{{ rival_id or '' }}" placeholder="라이벌 FPL ID 입력 (예: 25893, 또는 가상 ID 입력)" required class="bg-slate-50 border border-slate-300 rounded-2xl pl-10 pr-4 py-3.5 w-full text-brand-teal font-extrabold text-sm focus:outline-none focus:border-brand-teal transition-colors">
+                </div>
+                
+                <button type="submit" class="bg-gradient-to-r from-brand-teal to-brand-teal-light text-white px-8 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider hover:opacity-95 shadow-lg shadow-brand-teal/20 transition-all hover:scale-[1.02]">
+                    스파이 분석 실행 <i class="fa-solid fa-arrow-right ml-1 text-brand-gold"></i>
+                </button>
+            </form>
+        </div>
+
+        {% if rival_data %}
+        <!-- Analysis Results Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left Side: Overlap & Psy Comments (Column span 5) -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Overlap Progess Card -->
+                <div class="glass-panel p-6 rounded-3xl space-y-4 bg-white shadow-2xl">
+                    <span class="block text-xs uppercase tracking-wider font-extrabold text-slate-500">스쿼드 싱크로율 (Sync Ratio)</span>
+                    <div class="flex justify-between items-end mb-2">
+                        <span class="text-4xl font-black text-brand-teal">{{ rival_data.overlap_pct }}%</span>
+                        <span class="text-xs text-slate-600 font-bold">15명 중 {{ rival_data.shared_count }}명 동일</span>
+                    </div>
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden border border-slate-200">
+                        <div class="bg-gradient-to-r from-brand-teal to-brand-gold h-full rounded-full transition-all duration-1000" style="width: {{ rival_data.overlap_pct }}%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-relaxed pt-2 font-medium">
+                        싱크로율이 높을수록 주장 및 차별화 선수(Differential) 한두 명의 활약에 의해 승부가 엇갈리게 됩니다.
+                    </p>
+
+                    <!-- World Map / Satellite Grid Graphic -->
+                    <div class="relative overflow-hidden rounded-2xl bg-slate-50 border border-slate-200/60 p-4 mt-6">
+                        <div class="text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-earth-americas text-brand-teal"></i> 글로벌 첩보망 위성 그리드 (Rival Coordinates)
+                        </div>
+                        <div class="h-32 w-full relative flex items-center justify-center">
+                            <!-- SVG Grid & Map -->
+                            <svg viewBox="0 0 400 160" class="w-full h-full text-slate-300" fill="none" stroke="currentColor">
+                                <!-- Grid lines -->
+                                <defs>
+                                    <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                                        <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(15, 76, 71, 0.04)" stroke-width="0.5"/>
+                                    </pattern>
+                                </defs>
+                                <rect width="100%" height="100%" fill="url(#grid)" />
+                                
+                                <!-- Simplified Continent Outlines -->
+                                <path d="M40 25h45l10 15-15 15-25 5-20-15z" fill="rgba(15, 76, 71, 0.07)" stroke="rgba(15, 76, 71, 0.12)" stroke-width="1"/>
+                                <path d="M75 75l15 10-10 35-15-20z" fill="rgba(15, 76, 71, 0.07)" stroke="rgba(15, 76, 71, 0.12)" stroke-width="1"/>
+                                <path d="M175 65l25-5 15 20-10 25-15 10-15-20z" fill="rgba(15, 76, 71, 0.07)" stroke="rgba(15, 76, 71, 0.12)" stroke-width="1"/>
+                                <path d="M165 20h110l30 35-50 20-30-20-40 5-20-40z" fill="rgba(15, 76, 71, 0.07)" stroke="rgba(15, 76, 71, 0.12)" stroke-width="1"/>
+                                <path d="M295 95h30l5 15-15 10-20-10z" fill="rgba(15, 76, 71, 0.07)" stroke="rgba(15, 76, 71, 0.12)" stroke-width="1"/>
+                                
+                                <circle cx="210" cy="45" r="30" stroke="rgba(197, 160, 89, 0.3)" stroke-width="1" stroke-dasharray="2 2" />
+                                <circle cx="210" cy="45" r="15" stroke="rgba(197, 160, 89, 0.5)" stroke-width="1" />
+                                <circle cx="210" cy="45" r="2.5" fill="#c5a059" />
+                                
+                                <circle cx="75" cy="40" r="12" stroke="rgba(15, 76, 71, 0.2)" stroke-width="1" stroke-dasharray="2 2" />
+                                <circle cx="75" cy="40" r="2" fill="#0f4c47" />
+                                
+                                <text x="230" y="42" fill="#a6813c" font-size="8" font-family="monospace" font-weight="bold">TARGET LOCATED</text>
+                                <text x="230" y="52" fill="#475569" font-size="7" font-family="monospace">ID: {{ rival_data.rival_id }}</text>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Psychological Warfare Comment -->
+                <div class="glass-panel p-6 rounded-3xl border-l-4 border-l-brand-gold relative overflow-hidden bg-white shadow-2xl">
+                    <div class="absolute -top-10 -right-10 w-24 h-24 bg-brand-gold rounded-full filter blur-[50px] opacity-10"></div>
+                    
+                    <h4 class="text-sm font-black uppercase tracking-wider text-brand-gold-dark mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-comment-dots"></i> AI 첩보 리포트 및 심리전 팁
+                    </h4>
+                    
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/50 relative">
+                        <div class="absolute -left-2 top-6 w-0 h-0 border-t-[8px] border-t-transparent border-r-[8px] border-r-slate-50 border-b-[8px] border-b-transparent"></div>
+                        <p class="text-sm text-brand-teal leading-relaxed font-semibold">
+                            "{{ rival_data.comment }}"
+                        </p>
+                    </div>
+                </div>
+                
+            </div>
+
+            <!-- Right Side: Differentials comparison lists -->
+            <div class="lg:col-span-7 glass-panel p-6 rounded-3xl space-y-6 bg-white shadow-2xl">
+                
+                <h3 class="text-lg font-extrabold tracking-tight text-brand-teal border-b border-slate-100 pb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-arrows-split-up-and-left text-brand-gold"></i> 차별화 선수 대조 분석 (Differentials)
+                </h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- User Diffs (나만 가진 카드) -->
+                    <div class="space-y-4">
+                        <h4 class="text-sm font-black text-brand-teal uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-circle-check text-brand-teal"></i> 나만의 독점 무기 <span class="text-xs text-slate-500">({{ rival_data.user_diffs|length }}명)</span>
+                        </h4>
+                        
+                        <div class="space-y-3">
+                            {% if not rival_data.user_diffs %}
+                                <div class="text-xs text-slate-400 py-4 text-center">보유한 독점 무기가 없습니다.</div>
+                            {% else %}
+                                {% for p in rival_data.user_diffs %}
+                                <div class="bg-slate-50 border border-slate-200/60 hover:border-brand-teal/20 p-3 rounded-2xl flex items-center gap-3 transition-colors shadow-sm">
+                                    <!-- Player Face Portrait -->
+                                    <div class="w-8 h-8 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex-shrink-0">
+                                        <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p{{ p.code }}.png" alt="{{ p.web_name }}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_{{ (p.id % 4) + 1 }}.png';">
+                                    </div>
+                                    <div class="min-w-0 flex-grow">
+                                        <h5 class="font-bold text-xs truncate text-slate-800">{{ p.web_name_ko }}</h5>
+                                        <div class="flex justify-between items-center text-[10px] text-slate-500 mt-0.5">
+                                            <span>{{ p.team_short_name_ko }} · {{ p.position_name_ko }}</span>
+                                            <span class="text-brand-teal font-black">F: {{ p.form }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Rival Diffs (라이벌만 가진 카드) -->
+                    <div class="space-y-4">
+                        <h4 class="text-sm font-black text-brand-gold-dark uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-circle-xmark text-brand-gold-dark"></i> 라이벌 경계 대상 <span class="text-xs text-slate-500">({{ rival_data.rival_diffs|length }}명)</span>
+                        </h4>
+                        
+                        <div class="space-y-3">
+                            {% if not rival_data.rival_diffs %}
+                                <div class="text-xs text-slate-400 py-4 text-center font-bold">라이벌이 독점한 무기가 없습니다.</div>
+                            {% else %}
+                                {% for p in rival_data.rival_diffs %}
+                                <div class="bg-slate-50 border border-slate-200/60 hover:border-brand-gold/20 p-3 rounded-2xl flex items-center gap-3 transition-colors shadow-sm">
+                                    <!-- Player Face Portrait -->
+                                    <div class="w-8 h-8 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex-shrink-0">
+                                        <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p{{ p.code }}.png" alt="{{ p.web_name }}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_{{ (p.id % 4) + 1 }}.png';">
+                                    </div>
+                                    <div class="min-w-0 flex-grow">
+                                        <h5 class="font-bold text-xs truncate text-slate-800">{{ p.web_name_ko }}</h5>
+                                        <div class="flex justify-between items-center text-[10px] text-slate-500 mt-0.5">
+                                            <span>{{ p.team_short_name_ko }} · {{ p.position_name_ko }}</span>
+                                            <span class="text-brand-gold-dark font-black">F: {{ p.form }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+
+        </div>
+        {% endif %}
+        
+    </div>
+</div>
+
+<!-- Embedded JS to dynamically swap lineups and benched players based on formation selection -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const formationsData = {{ all_formations_json | safe }};
+        const selector = document.getElementById('formation-selector');
+        
+        const rowGk = document.getElementById('row-gk');
+        const rowDef = document.getElementById('row-def');
+        const rowMid = document.getElementById('row-mid');
+        const rowFwd = document.getElementById('row-fwd');
+        const benchContainer = document.getElementById('bench-container');
+        
+        const statFormation = document.getElementById('stat-formation');
+        const statCaptain = document.getElementById('stat-captain');
+        
+        const tabLineupBtn = document.getElementById('tab-lineup-btn');
+        const tabSpyBtn = document.getElementById('tab-spy-btn');
+        const lineupView = document.getElementById('lineup-view');
+        const spyView = document.getElementById('spy-view');
+        
+        function showLineupTab() {
+            tabLineupBtn.classList.add('border-brand-teal', 'text-brand-teal');
+            tabLineupBtn.classList.remove('border-transparent', 'text-slate-400');
+            tabSpyBtn.classList.add('border-transparent', 'text-slate-400');
+            tabSpyBtn.classList.remove('border-brand-gold', 'text-brand-gold');
+            lineupView.classList.remove('hidden');
+            spyView.classList.add('hidden');
+        }
+
+        function showSpyTab() {
+            tabSpyBtn.classList.add('border-brand-gold', 'text-brand-gold');
+            tabSpyBtn.classList.remove('border-transparent', 'text-slate-400');
+            tabLineupBtn.classList.add('border-transparent', 'text-slate-400');
+            tabLineupBtn.classList.remove('border-brand-teal', 'text-brand-teal');
+            spyView.classList.remove('hidden');
+            lineupView.classList.add('hidden');
+        }
+
+        tabLineupBtn.addEventListener('click', showLineupTab);
+        tabSpyBtn.addEventListener('click', showSpyTab);
+
+        // Initialize default tab state
+        {% if rival_data %}
+            showSpyTab();
+        {% else %}
+            showLineupTab();
+        {% endif %}
+        
+        function renderPlayerCard(player, captainId, viceCaptainId) {
+            const isCaptain = player.id === captainId;
+            const isViceCaptain = player.id === viceCaptainId;
+            
+            let badgeHTML = '';
+            if (isCaptain) {
+                badgeHTML = `<div class="absolute -top-1.5 -right-1.5 z-20 bg-brand-gold text-white font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center border border-white shadow-md" title="주장 (Captain)">주</div>`;
+            } else if (isViceCaptain) {
+                badgeHTML = `<div class="absolute -top-1.5 -right-1.5 z-20 bg-slate-400 text-white font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center border border-white shadow-md" title="부주장 (Vice Captain)">부</div>`;
+            }
+            
+            return `
+            <div class="flex flex-col items-center text-center space-y-1.5 w-16 md:w-20 relative group transition-transform duration-300 hover:scale-105">
+                ${badgeHTML}
+                <div class="relative w-12 h-12 md:w-14 md:h-14">
+                    <div class="w-full h-full rounded-full overflow-hidden border-2 border-slate-200 bg-white shadow-lg group-hover:border-brand-gold transition-colors">
+                        <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p${player.code}.png" alt="${player.web_name}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_${(player.id % 4) + 1}.png';">
+                    </div>
+                    <div class="absolute -bottom-1 -right-1 bg-brand-teal text-white font-black text-[9px] px-1 rounded-md border border-white z-30">
+                        ${player.form}
+                    </div>
+                </div>
+                <div class="w-full text-center">
+                    <span class="block text-xs font-black truncate text-white tracking-tight leading-none mb-0.5" title="${player.web_name_ko}">${player.web_name_ko}</span>
+                    <span class="block text-[10px] text-slate-200 font-semibold tracking-wider uppercase leading-none">${player.team_short_name_ko} · $${player.cost}M</span>
+                </div>
+            </div>
+            `;
+        }
+        
+        function renderBenchCard(player, index) {
+            let borderClass = '';
+            if (player.position_name === 'GKP') borderClass = 'border-l-brand-teal';
+            else if (player.position_name === 'DEF') borderClass = 'border-l-brand-gold';
+            else if (player.position_name === 'MID') borderClass = 'border-l-brand-teal-light';
+            else if (player.position_name === 'FWD') borderClass = 'border-l-brand-gold-dark';
+            
+            return `
+            <div class="glass-panel p-3.5 rounded-2xl flex items-center gap-3 border-l-4 ${borderClass} bg-white shadow-xl">
+                <div class="bg-slate-100 p-2 rounded-xl text-center min-w-[32px]">
+                    <span class="text-[9px] block text-slate-500 font-black">SUB</span>
+                    <span class="text-xs font-bold text-slate-700">${index}</span>
+                </div>
+                <!-- Circular Player Face Portrait -->
+                <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex-shrink-0">
+                    <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p${player.code}.png" alt="${player.web_name}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_${(player.id % 4) + 1}.png';">
+                </div>
+                <div class="min-w-0 flex-grow">
+                    <h5 class="font-bold text-xs md:text-sm truncate text-slate-800" title="${player.web_name_ko}">${player.web_name_ko}</h5>
+                    <div class="flex items-center justify-between mt-1 text-[10px] text-slate-500">
+                        <span>${player.team_short_name_ko} · ${player.position_name_ko}</span>
+                        <span class="text-brand-teal font-bold">F: ${player.form}</span>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+        
+        function updateExpectedPointsSimulator(formationKey) {
+            const data = formationsData[formationKey];
+            if (!data) return;
+            
+            let totalEp = 0;
+            const captainId = data.captain ? data.captain.id : null;
+            
+            data.starting_11.forEach(player => {
+                let ep = parseFloat(player.ep_next) || 0;
+                if (captainId && player.id === captainId) {
+                    totalEp += ep * 2;
+                } else {
+                    totalEp += ep;
+                }
+            });
+            
+            totalEp = Math.round(totalEp * 10) / 10;
+            
+            const pointsVal = document.getElementById('sim-points-val');
+            pointsVal.textContent = totalEp.toFixed(1);
+            
+            const gaugeBar = document.getElementById('sim-gauge-bar');
+            gaugeBar.style.width = '0%';
+            setTimeout(() => {
+                const percentage = Math.min((totalEp / 100) * 100, 100);
+                gaugeBar.style.width = percentage + '%';
+            }, 50);
+            
+            const commentContainer = document.getElementById('sim-comment-container');
+            const commentText = document.getElementById('sim-comment-text');
+            const commentIcon = document.getElementById('sim-comment-icon');
+            
+            commentContainer.className = "rounded-2xl p-4 border transition-all duration-500 font-semibold text-sm flex items-center gap-3";
+            
+            if (totalEp >= 70) {
+                commentContainer.classList.add('bg-green-50', 'border-green-200', 'text-green-700');
+                commentIcon.innerHTML = `<i class="fa-solid fa-fire text-lg text-green-600 animate-bounce"></i>`;
+                commentText.textContent = `🔥 대박 예감! 이 스쿼드라면 라운드 고득점 및 순위 수직 상승이 기대됩니다!`;
+            } else if (totalEp >= 55) {
+                commentContainer.classList.add('bg-teal-50', 'border-teal-200', 'text-brand-teal');
+                commentIcon.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-lg text-brand-gold"></i>`;
+                commentText.textContent = `✨ 든든한 스쿼드! 전 포지션의 밸런스가 좋아 안정적인 포인트 획득이 예상됩니다.`;
+            } else if (totalEp >= 40) {
+                commentContainer.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+                commentIcon.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-lg text-brand-gold-dark"></i>`;
+                commentText.textContent = `⚠️ 무난한 스쿼드. 주장 선수의 활약이나 조커 카드의 대폭발이 절실한 라운드입니다.`;
+            } else {
+                commentContainer.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-700');
+                commentIcon.innerHTML = `<i class="fa-solid fa-circle-exclamation text-lg text-rose-600 animate-pulse"></i>`;
+                commentText.textContent = `🚨 이적 필요! 예상 포인트가 너무 낮아 미니리그 순위가 밀릴 위험이 큽니다. 시급히 선수를 수혈하세요!`;
+            }
+        }
+
+        function updateLineup(formationKey) {
+            const data = formationsData[formationKey];
+            if (!data) return;
+            
+            rowGk.innerHTML = '';
+            rowDef.innerHTML = '';
+            rowMid.innerHTML = '';
+            rowFwd.innerHTML = '';
+            benchContainer.innerHTML = '';
+            
+            const captainId = data.captain ? data.captain.id : null;
+            const viceCaptainId = data.vice_captain ? data.vice_captain.id : null;
+            
+            data.starting_11.forEach(player => {
+                const html = renderPlayerCard(player, captainId, viceCaptainId);
+                if (player.position_name === 'GKP') rowGk.innerHTML += html;
+                else if (player.position_name === 'DEF') rowDef.innerHTML += html;
+                else if (player.position_name === 'MID') rowMid.innerHTML += html;
+                else if (player.position_name === 'FWD') rowFwd.innerHTML += html;
+            });
+            
+            data.bench.forEach((player, idx) => {
+                benchContainer.innerHTML += renderBenchCard(player, idx + 1);
+            });
+            
+            statFormation.textContent = data.formation;
+            statCaptain.textContent = data.captain ? data.captain.web_name_ko : '-';
+            
+            updateExpectedPointsSimulator(formationKey);
+        }
+        
+        selector.addEventListener('change', function() {
+            updateLineup(this.value);
+        });
+
+        // Initialize default points simulator on load
+        updateExpectedPointsSimulator(selector.value || 'AI');
+    });
+</script>
+{% endblock %}
+
+{%- macro player_card(p) -%}
+<div class="flex flex-col items-center text-center space-y-1.5 w-16 md:w-20 relative group transition-transform duration-300 hover:scale-105">
+    {% if p.id == captain.id %}
+    <div class="absolute -top-1.5 -right-1.5 z-20 bg-brand-gold text-white font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center border border-white shadow-md" title="주장 (Captain)">주</div>
+    {% elif p.id == vice_captain.id %}
+    <div class="absolute -top-1.5 -right-1.5 z-20 bg-slate-400 text-white font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center border border-white shadow-md" title="부주장 (Vice Captain)">부</div>
+    {% endif %}
+
+    <!-- Circular Player Face Portrait -->
+    <div class="relative w-12 h-12 md:w-14 md:h-14">
+        <div class="w-full h-full rounded-full overflow-hidden border-2 border-slate-200 bg-white shadow-lg group-hover:border-brand-gold transition-colors">
+            <img src="https://resources.premierleague.com/premierleague/photos/players/110x140/p{{ p.code }}.png" alt="{{ p.web_name }}" class="w-full h-full object-cover object-top" onerror="this.onerror=null; this.src='/static/images/fallback_face_{{ (p.id % 4) + 1 }}.png';">
+        </div>
+        <div class="absolute -bottom-1 -right-1 bg-brand-teal text-white font-black text-[9px] px-1 rounded-md border border-white z-30">
+            {{ p.form }}
+        </div>
+    </div>
+    
+    <div class="w-full text-center">
+        <span class="block text-xs font-black truncate text-white tracking-tight leading-none mb-0.5" title="{{ p.web_name_ko }}">{{ p.web_name_ko }}</span>
+        <span class="block text-[10px] text-slate-200 font-semibold tracking-wider uppercase leading-none">{{ p.team_short_name_ko }} · ${{ p.cost }}M</span>
+    </div>
+</div>
+{%- endmacro -%}

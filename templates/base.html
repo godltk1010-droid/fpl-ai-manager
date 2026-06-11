@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FPL AI Deputy Manager | AI 대리 감독</title>
+    <!-- Tailwind CSS v3 CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            teal: '#0f4c47',
+                            'teal-dark': '#072a27',
+                            'teal-light': '#185e58',
+                            gold: '#c5a059',
+                            'gold-dark': '#a6813c',
+                            'gold-light': '#dfb970',
+                            dark: '#0a1412',
+                            card: 'rgba(255, 255, 255, 0.95)',
+                            border: 'rgba(15, 76, 71, 0.08)'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Outfit', 'Noto Sans KR', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body class="text-slate-800 font-sans min-h-screen flex flex-col justify-between selection:bg-brand-gold selection:text-white">
+
+    <!-- Header Navigation -->
+    <header class="relative z-10 border-b border-brand-border bg-white/90 backdrop-blur-md sticky top-0 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <a href="/" class="flex items-center space-x-3 group">
+                <div class="bg-gradient-to-tr from-brand-teal to-brand-gold p-2.5 rounded-xl shadow-lg shadow-brand-teal/20 group-hover:scale-105 transition-transform duration-300">
+                    <i class="fa-solid fa-robot text-xl text-white"></i>
+                </div>
+                <div>
+                    <span class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-brand-teal to-brand-teal-light bg-clip-text text-transparent">FPL AI</span>
+                    <span class="text-xs block text-brand-gold font-bold uppercase tracking-widest -mt-1">Deputy Manager</span>
+                </div>
+            </a>
+            
+            <nav class="hidden md:flex space-x-8">
+                <a href="/" class="text-sm font-bold hover:text-brand-gold transition-colors flex items-center gap-2 text-brand-teal">
+                    <i class="fa-solid fa-users-rectangle"></i> 내 스쿼드 설정
+                </a>
+                <span class="text-sm font-bold text-brand-teal hover:text-brand-gold flex items-center gap-2 cursor-pointer transition-colors" onclick="openSyncModal()">
+                    <i class="fa-solid fa-rotate"></i> 실시간 FPL API 동기화
+                </span>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 border-t border-brand-border bg-white/95 py-6 text-center text-sm text-slate-500 shadow-inner">
+        <div class="max-w-7xl mx-auto px-4">
+            <p>© 2026 FPL AI Deputy Manager. Built for Fantasy Premier League Managers.</p>
+            <p class="text-xs text-slate-400 mt-1">This is an unofficial FPL prototype application utilizing the official FPL API.</p>
+        </div>
+    </footer>
+
+    <!-- Sync Modal -->
+    <div id="sync-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
+        <div class="bg-white border border-brand-border w-full max-w-md p-6 rounded-3xl shadow-2xl relative">
+            <h3 class="text-lg font-extrabold mb-4 flex items-center gap-2 text-brand-teal">
+                <i class="fa-solid fa-rotate-right animate-spin"></i> FPL API 데이터 동기화
+            </h3>
+            <div id="sync-status" class="text-sm text-slate-600 mb-6 leading-relaxed">
+                FPL 공식 서버에서 실시간 선수 정보를 로드하여 SQLite 데이터베이스를 업데이트하고 있습니다...
+            </div>
+            <div id="sync-actions" class="flex justify-end hidden">
+                <button onclick="closeSyncModal()" class="bg-brand-teal hover:bg-brand-teal-light text-white px-5 py-2 rounded-xl text-sm font-bold transition-colors">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openSyncModal() {
+            document.getElementById('sync-modal').classList.remove('hidden');
+            document.getElementById('sync-actions').classList.add('hidden');
+            document.getElementById('sync-status').innerHTML = '<i class="fa-solid fa-circle-notch animate-spin mr-2"></i>FPL 서버에서 실시간 API 데이터를 가져와 DB에 적재하는 중입니다. 몇 초만 기다려주세요...';
+            
+            fetch('/api/sync', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    if(data.success) {
+                        document.getElementById('sync-status').innerHTML = '<span class="text-brand-teal font-bold"><i class="fa-solid fa-circle-check mr-2"></i>동기화 완료!</span><br><br>' + data.output.replace(/\n/g, '<br>');
+                    } else {
+                        document.getElementById('sync-status').innerHTML = '<span class="text-red-500 font-bold"><i class="fa-solid fa-circle-xmark mr-2"></i>동기화 실패</span><br><br>오류내용: ' + data.error;
+                    }
+                    document.getElementById('sync-actions').classList.remove('hidden');
+                })
+                .catch(err => {
+                    document.getElementById('sync-status').innerHTML = '<span class="text-red-500 font-bold"><i class="fa-solid fa-circle-xmark mr-2"></i>오류 발생</span><br><br>' + err;
+                    document.getElementById('sync-actions').classList.remove('hidden');
+                });
+        }
+        function closeSyncModal() {
+            document.getElementById('sync-modal').classList.add('hidden');
+            location.reload(); // Refresh the page to reflect updated data
+        }
+    </script>
+</body>
+</html>

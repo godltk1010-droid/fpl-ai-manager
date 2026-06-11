@@ -1,0 +1,110 @@
+/* custom.css - FPL AI Deputy Manager */
+
+/* Theme Variables */
+:root {
+    --brand-teal: #0f4c47;
+    --brand-teal-light: #185e58;
+    --brand-teal-dark: #072a27;
+    --brand-gold: #c5a059;
+    --brand-gold-light: #dfb970;
+    --brand-gold-dark: #a6813c;
+    --text-dark: #0f172a;      /* High readability slate-900 */
+    --text-muted: #475569;     /* Slate-600 */
+    --card-bg: rgba(255, 255, 255, 0.95);
+    --card-border: rgba(15, 76, 71, 0.08);
+}
+
+/* Base Body Style with Portrait Background */
+body {
+    background: linear-gradient(rgba(15, 76, 71, 0.82), rgba(10, 20, 18, 0.96)), 
+                url('/static/images/epl_stars_bg.png') no-repeat left center;
+    background-size: cover;
+    background-attachment: fixed;
+    color: var(--text-dark);
+}
+
+/* Responsive Background for Mobile Devices */
+@media (max-width: 1024px) {
+    body {
+        background: linear-gradient(rgba(15, 76, 71, 0.90), rgba(10, 20, 18, 0.98));
+    }
+}
+
+/* Custom Scrollbar - Teal & Gold theme */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+::-webkit-scrollbar-track {
+    background: #0a1412;
+}
+::-webkit-scrollbar-thumb {
+    background: var(--brand-teal);
+    border: 2px solid #0a1412;
+    border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--brand-gold);
+}
+
+/* Glass & White Elevated Panels */
+.glass-panel {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--text-dark);
+    border-radius: 1.5rem; /* 24px */
+}
+
+/* Input Styles for High Contrast */
+.player-select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: var(--text-dark);
+    background-image: url("data:image/svg+xml;utf8,<svg fill='%230f4c47' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 20px;
+    padding-right: 2.5rem;
+    transition: all 0.2s ease-in-out;
+}
+
+.player-select:focus {
+    border-color: var(--brand-teal);
+    background-color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(15, 76, 71, 0.15);
+    outline: none;
+}
+
+/* Pitch overlay grid adjustment */
+.pitch-container {
+    background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+/* Status Badge customizations */
+.badge-in {
+    background-color: rgba(15, 76, 71, 0.1);
+    color: var(--brand-teal);
+    border: 1px solid rgba(15, 76, 71, 0.2);
+}
+
+.badge-out {
+    background-color: rgba(197, 160, 89, 0.1);
+    color: var(--brand-gold-dark);
+    border: 1px solid rgba(197, 160, 89, 0.2);
+}
+
+/* Elevated Hover Micro-animations */
+.hover-lift {
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+}
+.hover-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+}

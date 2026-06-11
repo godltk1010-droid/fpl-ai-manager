@@ -1,0 +1,492 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    /* form-specific styles */
+    .title-gradient {
+        background: linear-gradient(135deg, #ffffff 30%, #dfb970 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    <!-- Title Section -->
+    <div class="text-center mb-10">
+        <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight mb-3 title-gradient">
+            나의 FPL 스쿼드를 선택하세요
+        </h1>
+        <p class="text-slate-200 max-w-xl mx-auto text-sm md:text-base opacity-90">
+            현재 보유하고 있는 스쿼드와 남은 예산을 입력하면, AI 대리 감독이 부상 상태와 최근 Form 스탯을 분석하여 최적의 이적 추천과 베스트 11 라인업을 제공합니다.
+        </p>
+    </div>
+
+    {% if db_empty %}
+    <!-- DB Warning Alert -->
+    <div class="glass-panel border-red-200 rounded-3xl p-6 mb-8 text-center bg-white shadow-2xl">
+        <i class="fa-solid fa-triangle-exclamation text-brand-gold text-4xl mb-4 animate-bounce"></i>
+        <h3 class="text-lg font-bold mb-2 text-brand-teal">선수 데이터베이스가 비어 있습니다!</h3>
+        <p class="text-slate-600 text-sm mb-6 leading-relaxed">
+            FPL API 데이터를 동기화해야 분석기를 시작할 수 있습니다.<br>
+            아래 버튼을 눌러 실시간 동기화를 먼저 진행해 주세요.
+        </p>
+        <button onclick="openSyncModal()" class="bg-gradient-to-r from-brand-teal to-brand-teal-light text-white px-6 py-3 rounded-xl font-extrabold text-sm shadow-lg shadow-brand-teal/20 hover:scale-[1.02] transition-transform">
+            <i class="fa-solid fa-rotate mr-2"></i> 실시간 FPL API 동기화 실행
+        </button>
+    </div>
+    {% else %}
+
+    <!-- Main Entry Form -->
+    <form action="/dashboard" method="POST" id="squad-form" class="space-y-8">
+        
+        <!-- Club Auto-Fill Panel -->
+        <div class="glass-panel p-6 rounded-3xl bg-white shadow-2xl border border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 relative overflow-hidden">
+            <!-- Subtle Gold Glow -->
+            <div class="absolute -bottom-10 -right-10 w-32 h-32 bg-brand-gold rounded-full filter blur-[60px] opacity-10"></div>
+            
+            <div class="flex items-center gap-3 relative z-10 w-full sm:w-auto">
+                <div class="bg-brand-teal/10 p-3 rounded-2xl text-brand-teal">
+                    <i class="fa-solid fa-shield-halved text-lg"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-extrabold text-brand-teal">원클릭 구단별 스쿼드 자동 완성 (Club Auto-Fill)</h4>
+                    <p class="text-xs text-slate-500 font-semibold mt-0.5">선택한 EPL 구단 소속 선수들을 우선 채워넣고, 남은 예산과 포지션을 보정합니다.</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 relative z-10 w-full sm:w-auto">
+                <label for="club-selector" class="text-xs font-bold text-slate-500 uppercase tracking-wider hidden md:inline-block">구단 선택:</label>
+                <select id="club-selector" class="player-select bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-brand-teal font-extrabold text-sm focus:outline-none focus:border-brand-teal transition-colors cursor-pointer w-full sm:w-48">
+                    <option value="">-- 구단 선택 --</option>
+                    {% for team in teams %}
+                    <option value="{{ team.id }}">{{ team.name_ko }}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" id="club-autofill-btn" class="bg-brand-gold hover:bg-brand-gold-dark text-white px-5 py-3 rounded-xl text-sm font-black transition-all hover:scale-[1.02] shadow-md shadow-brand-gold/15 whitespace-nowrap">
+                    자동 완성 실행
+                </button>
+            </div>
+        </div>
+
+        <!-- Budget & Controls Panel -->
+        <div class="glass-panel p-6 rounded-3xl flex flex-col md:flex-row gap-6 justify-between items-center relative overflow-hidden bg-white shadow-2xl">
+            <!-- Subtle Gold Glow -->
+            <div class="absolute -top-10 -right-10 w-40 h-40 bg-brand-gold rounded-full filter blur-[80px] opacity-10"></div>
+            
+            <!-- Formation Entry Select -->
+            <div class="w-full md:w-auto space-y-2 relative z-10">
+                <label for="formation-entry" class="block text-xs uppercase tracking-wider font-extrabold text-brand-teal">입력 포메이션 형태</label>
+                <select name="formation_entry" id="formation-entry" class="player-select bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 w-full text-brand-teal font-extrabold text-sm focus:outline-none focus:border-brand-teal transition-colors cursor-pointer">
+                    <option value="15">전체 스쿼드 (15명)</option>
+                    <option value="3-4-3">선발 베스트 11 (3-4-3)</option>
+                    <option value="3-5-2">선발 베스트 11 (3-5-2)</option>
+                    <option value="4-4-2">선발 베스트 11 (4-4-2)</option>
+                    <option value="4-3-3">선발 베스트 11 (4-3-3)</option>
+                    <option value="4-5-1">선발 베스트 11 (4-5-1)</option>
+                    <option value="5-3-2">선발 베스트 11 (5-3-2)</option>
+                    <option value="5-4-1">선발 베스트 11 (5-4-1)</option>
+                    <option value="5-2-3">선발 베스트 11 (5-2-3)</option>
+                </select>
+            </div>
+
+            <!-- Remaining Budget -->
+            <div class="w-full md:w-auto space-y-2 relative z-10">
+                <label for="budget" class="block text-xs uppercase tracking-wider font-extrabold text-brand-teal">남은 예산 (Remaining Budget)</label>
+                <div class="relative max-w-[200px]">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-teal font-extrabold">$</div>
+                    <input type="number" step="0.1" min="0" max="30.0" name="budget" id="budget" value="0.5" class="bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-12 py-3 w-full text-brand-teal font-extrabold text-lg focus:outline-none focus:border-brand-teal transition-colors">
+                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-500 text-sm font-bold">M</div>
+                </div>
+            </div>
+
+            <!-- Dynamic Stats Display -->
+            <div class="flex gap-8 text-center md:text-left relative z-10">
+                <div class="space-y-1">
+                    <span class="block text-xs uppercase tracking-wider font-extrabold text-slate-500">선택한 스쿼드 가치</span>
+                    <span class="text-2xl font-extrabold text-brand-teal" id="squad-value">$0.0M</span>
+                </div>
+                <div class="space-y-1">
+                    <span class="block text-xs uppercase tracking-wider font-extrabold text-slate-500">총 예산 규모</span>
+                    <span class="text-2xl font-extrabold text-brand-gold-dark" id="total-budget-stat">$0.5M</span>
+                </div>
+            </div>
+
+            <!-- Action Button helpers -->
+            <div class="w-full md:w-auto flex flex-col sm:flex-row gap-3 relative z-10">
+                <button type="button" id="load-sample-btn" class="border border-brand-teal/30 text-brand-teal hover:bg-brand-teal/5 bg-white px-5 py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 hover:border-brand-teal shadow-sm">
+                    <i class="fa-solid fa-magic-wand-sparkles text-brand-gold"></i> 샘플 스쿼드 자동 입력
+                </button>
+                <button type="submit" class="bg-gradient-to-r from-brand-teal to-brand-teal-light text-white hover:opacity-95 shadow-lg shadow-brand-teal/20 px-8 py-3 rounded-xl font-black text-sm uppercase tracking-wider transition-all hover:scale-[1.02]">
+                    대리 감독 분석 시작 <i class="fa-solid fa-circle-play ml-1 text-brand-gold"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Squad Grid Panels -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            
+            <!-- 1. Goalkeepers -->
+            <div class="glass-panel p-5 rounded-3xl border-t-4 border-t-brand-teal bg-white shadow-xl">
+                <h3 class="text-md font-bold mb-4 text-brand-teal flex items-center gap-2">
+                    <i class="fa-solid fa-hand text-brand-gold"></i> 골키퍼 (GK)
+                </h3>
+                <div class="space-y-4">
+                    {% for i in range(1, 3) %}
+                    <div class="space-y-1" id="slot-gk-{{ i }}">
+                        <label class="block text-xs text-slate-500">골키퍼 {{ i }}</label>
+                        <select name="player_gk_{{ i }}" id="player_gk_{{ i }}" class="player-select w-full rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors">
+                            <option value="">-- 선수 선택 --</option>
+                            {% for player in categorized_players['GKP'] %}
+                            <option value="{{ player.id }}" data-cost="{{ player.cost }}" data-status="{{ player.status }}">
+                                {{ player.web_name_ko }} ({{ player.team_short_name_ko }} | ${{ player.cost }}M | F: {{ player.form }})
+                                {% if player.status != 'a' %}⚠️ ({{ player.status_ko }}){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- 2. Defenders -->
+            <div class="glass-panel p-5 rounded-3xl border-t-4 border-t-brand-gold bg-white shadow-xl">
+                <h3 class="text-md font-bold mb-4 text-brand-gold-dark flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-brand-teal"></i> 수비수 (DEF)
+                </h3>
+                <div class="space-y-4">
+                    {% for i in range(1, 6) %}
+                    <div class="space-y-1" id="slot-def-{{ i }}">
+                        <label class="block text-xs text-slate-500">수비수 {{ i }}</label>
+                        <select name="player_def_{{ i }}" id="player_def_{{ i }}" class="player-select w-full rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors">
+                            <option value="">-- 선수 선택 --</option>
+                            {% for player in categorized_players['DEF'] %}
+                            <option value="{{ player.id }}" data-cost="{{ player.cost }}" data-status="{{ player.status }}">
+                                {{ player.web_name_ko }} ({{ player.team_short_name_ko }} | ${{ player.cost }}M | F: {{ player.form }})
+                                {% if player.status != 'a' %}⚠️ ({{ player.status_ko }}){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- 3. Midfielders -->
+            <div class="glass-panel p-5 rounded-3xl border-t-4 border-t-brand-teal bg-white shadow-xl">
+                <h3 class="text-md font-bold mb-4 text-brand-teal flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles text-brand-gold"></i> 미드필더 (MID)
+                </h3>
+                <div class="space-y-4">
+                    {% for i in range(1, 6) %}
+                    <div class="space-y-1" id="slot-mid-{{ i }}">
+                        <label class="block text-xs text-slate-500">미드필더 {{ i }}</label>
+                        <select name="player_mid_{{ i }}" id="player_mid_{{ i }}" class="player-select w-full rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors">
+                            <option value="">-- 선수 선택 --</option>
+                            {% for player in categorized_players['MID'] %}
+                            <option value="{{ player.id }}" data-cost="{{ player.cost }}" data-status="{{ player.status }}">
+                                {{ player.web_name_ko }} ({{ player.team_short_name_ko }} | ${{ player.cost }}M | F: {{ player.form }})
+                                {% if player.status != 'a' %}⚠️ ({{ player.status_ko }}){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- 4. Forwards -->
+            <div class="glass-panel p-5 rounded-3xl border-t-4 border-t-brand-gold bg-white shadow-xl">
+                <h3 class="text-md font-bold mb-4 text-brand-gold-dark flex items-center gap-2">
+                    <i class="fa-solid fa-meteor text-brand-teal"></i> 공격수 (FWD)
+                </h3>
+                <div class="space-y-4">
+                    {% for i in range(1, 4) %}
+                    <div class="space-y-1" id="slot-fwd-{{ i }}">
+                        <label class="block text-xs text-slate-500">공격수 {{ i }}</label>
+                        <select name="player_fwd_{{ i }}" id="player_fwd_{{ i }}" class="player-select w-full rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors">
+                            <option value="">-- 선수 선택 --</option>
+                            {% for player in categorized_players['FWD'] %}
+                            <option value="{{ player.id }}" data-cost="{{ player.cost }}" data-status="{{ player.status }}">
+                                {{ player.web_name_ko }} ({{ player.team_short_name_ko }} | ${{ player.cost }}M | F: {{ player.form }})
+                                {% if player.status != 'a' %}⚠️ ({{ player.status_ko }}){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </div>
+    </form>
+    {% endif %}
+</div>
+
+<!-- Embedded JS for Dynamic Form Adjustments, sample squad loader and stats -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const loadBtn = document.getElementById('load-sample-btn');
+        const budgetInput = document.getElementById('budget');
+        const squadValueEl = document.getElementById('squad-value');
+        const totalBudgetEl = document.getElementById('total-budget-stat');
+        const selectEls = document.querySelectorAll('.player-select');
+        const formationEntry = document.getElementById('formation-entry');
+        
+        // 1. Calculate values dynamically
+        function calculateSquadStats() {
+            let totalCost = 0;
+            selectEls.forEach(select => {
+                const parentSlot = select.closest('[id^="slot-"]');
+                if (parentSlot && parentSlot.classList.contains('hidden')) {
+                    return;
+                }
+                const selectedOption = select.options[select.selectedIndex];
+                if (selectedOption && selectedOption.value) {
+                    const cost = parseFloat(selectedOption.getAttribute('data-cost')) || 0;
+                    totalCost += cost;
+                }
+            });
+            
+            const remainingBudget = parseFloat(budgetInput.value) || 0;
+            const totalBudget = totalCost + remainingBudget;
+            
+            squadValueEl.textContent = `$${totalCost.toFixed(1)}M`;
+            totalBudgetEl.textContent = `$${totalBudget.toFixed(1)}M`;
+            
+            if (totalBudget > 100.5) {
+                totalBudgetEl.className = "text-2xl font-extrabold text-red-500";
+            } else {
+                totalBudgetEl.className = "text-2xl font-extrabold text-brand-gold-dark";
+            }
+        }
+        
+        // 2. Dynamic slots visibility adjustment
+        function updateVisibleSlots() {
+            const val = formationEntry.value;
+            
+            let gkShow = 2;
+            let defShow = 5;
+            let midShow = 5;
+            let fwdShow = 3;
+            
+            if (val !== '15') {
+                const parts = val.split('-').map(Number);
+                gkShow = 1;
+                defShow = parts[0];
+                midShow = parts[1];
+                fwdShow = parts[2];
+            }
+            
+            // GK Slots
+            for (let i = 1; i <= 2; i++) {
+                const el = document.getElementById(`slot-gk-${i}`);
+                const select = document.getElementById(`player_gk_${i}`);
+                if (i <= gkShow) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                    select.value = '';
+                }
+            }
+            
+            // DEF Slots
+            for (let i = 1; i <= 5; i++) {
+                const el = document.getElementById(`slot-def-${i}`);
+                const select = document.getElementById(`player_def_${i}`);
+                if (i <= defShow) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                    select.value = '';
+                }
+            }
+            
+            // MID Slots
+            for (let i = 1; i <= 5; i++) {
+                const el = document.getElementById(`slot-mid-${i}`);
+                const select = document.getElementById(`player_mid_${i}`);
+                if (i <= midShow) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                    select.value = '';
+                }
+            }
+            
+            // FWD Slots
+            for (let i = 1; i <= 3; i++) {
+                const el = document.getElementById(`slot-fwd-${i}`);
+                const select = document.getElementById(`player_fwd_${i}`);
+                if (i <= fwdShow) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                    select.value = '';
+                }
+            }
+            
+            calculateSquadStats();
+        }
+        
+        // Listeners
+        selectEls.forEach(select => {
+            select.addEventListener('change', calculateSquadStats);
+        });
+        budgetInput.addEventListener('input', calculateSquadStats);
+        formationEntry.addEventListener('change', updateVisibleSlots);
+        
+        // 3. Load Sample Squad via API
+        if(loadBtn) {
+            loadBtn.addEventListener('click', function() {
+                const formation = formationEntry.value;
+                const originalText = loadBtn.innerHTML;
+                
+                loadBtn.innerHTML = '<i class="fa-solid fa-circle-notch animate-spin text-brand-gold mr-1"></i> 추천 진행 중...';
+                loadBtn.disabled = true;
+                
+                fetch(`/api/sample-squad?formation=${formation}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        const sampleIds = data.player_ids;
+                        if (!sampleIds || sampleIds.length === 0) {
+                            alert("추천 선수를 불러오지 못했습니다. DB 동기화 상태를 확인해 주세요.");
+                            loadBtn.innerHTML = originalText;
+                            loadBtn.disabled = false;
+                            return;
+                        }
+                        
+                        const gks = document.querySelectorAll('[name^="player_gk_"]');
+                        const defs = document.querySelectorAll('[name^="player_def_"]');
+                        const mids = document.querySelectorAll('[name^="player_mid_"]');
+                        const fwds = document.querySelectorAll('[name^="player_fwd_"]');
+                        
+                        const idsCopy = [...sampleIds];
+                        
+                        // Clear all select elements first
+                        selectEls.forEach(select => {
+                            select.value = '';
+                        });
+                        
+                        function populate(selectors) {
+                            selectors.forEach(select => {
+                                const parentSlot = select.closest('[id^="slot-"]');
+                                if (parentSlot && parentSlot.classList.contains('hidden')) {
+                                    return;
+                                }
+                                const matchedOption = Array.from(select.options).find(opt => idsCopy.includes(parseInt(opt.value)));
+                                if (matchedOption) {
+                                    select.value = matchedOption.value;
+                                    const idx = idsCopy.indexOf(parseInt(matchedOption.value));
+                                    if (idx > -1) idsCopy.splice(idx, 1);
+                                }
+                            });
+                        }
+                        
+                        populate(gks);
+                        populate(defs);
+                        populate(mids);
+                        populate(fwds);
+                        
+                        budgetInput.value = "0.5";
+                        calculateSquadStats();
+                        
+                        loadBtn.disabled = false;
+                        loadBtn.innerHTML = '<i class="fa-solid fa-circle-check text-brand-teal mr-1"></i> 추천 완료!';
+                        loadBtn.className = "border border-brand-gold text-brand-gold bg-brand-gold/10 px-5 py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2";
+                        setTimeout(() => {
+                            loadBtn.innerHTML = originalText;
+                            loadBtn.className = "border border-brand-teal/30 text-brand-teal hover:bg-brand-teal/5 bg-white px-5 py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 hover:border-brand-teal shadow-sm";
+                        }, 1500);
+                    })
+                    .catch(err => {
+                        console.error("Failed to load sample squad:", err);
+                        alert("선수 정보를 로드하는 중 에러가 발생했습니다.");
+                        loadBtn.innerHTML = originalText;
+                        loadBtn.disabled = false;
+                    });
+            });
+        }
+
+        // 4. Load Club Squad via API
+        const clubAutofillBtn = document.getElementById('club-autofill-btn');
+        const clubSelector = document.getElementById('club-selector');
+        
+        if (clubAutofillBtn && clubSelector) {
+            clubAutofillBtn.addEventListener('click', function() {
+                const teamId = clubSelector.value;
+                if (!teamId) {
+                    alert("구단을 먼저 선택해 주세요.");
+                    return;
+                }
+                
+                const formation = formationEntry.value;
+                const budget = budgetInput.value;
+                const originalText = clubAutofillBtn.innerHTML;
+                
+                clubAutofillBtn.innerHTML = '<i class="fa-solid fa-circle-notch animate-spin text-white mr-1"></i> 불러오는 중...';
+                clubAutofillBtn.disabled = true;
+                
+                fetch(`/api/club-squad?team_id=${teamId}&formation=${formation}&budget=${budget}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        const playerIds = data.player_ids;
+                        if (!playerIds || playerIds.length === 0) {
+                            alert("구단 선수를 불러오지 못했습니다. DB 동기화 상태를 확인해 주세요.");
+                            clubAutofillBtn.innerHTML = originalText;
+                            clubAutofillBtn.disabled = false;
+                            return;
+                        }
+                        
+                        const gks = document.querySelectorAll('[name^="player_gk_"]');
+                        const defs = document.querySelectorAll('[name^="player_def_"]');
+                        const mids = document.querySelectorAll('[name^="player_mid_"]');
+                        const fwds = document.querySelectorAll('[name^="player_fwd_"]');
+                        
+                        const idsCopy = [...playerIds];
+                        
+                        // Clear all select elements first
+                        selectEls.forEach(select => {
+                            select.value = '';
+                        });
+                        
+                        function populate(selectors) {
+                            selectors.forEach(select => {
+                                const parentSlot = select.closest('[id^="slot-"]');
+                                if (parentSlot && parentSlot.classList.contains('hidden')) {
+                                    return;
+                                }
+                                const matchedOption = Array.from(select.options).find(opt => idsCopy.includes(parseInt(opt.value)));
+                                if (matchedOption) {
+                                    select.value = matchedOption.value;
+                                    const idx = idsCopy.indexOf(parseInt(matchedOption.value));
+                                    if (idx > -1) idsCopy.splice(idx, 1);
+                                }
+                            });
+                        }
+                        
+                        populate(gks);
+                        populate(defs);
+                        populate(mids);
+                        populate(fwds);
+                        
+                        calculateSquadStats();
+                        
+                        clubAutofillBtn.disabled = false;
+                        clubAutofillBtn.innerHTML = '<i class="fa-solid fa-circle-check text-white mr-1"></i> 완료!';
+                        setTimeout(() => {
+                            clubAutofillBtn.innerHTML = originalText;
+                        }, 1500);
+                    })
+                    .catch(err => {
+                        console.error("Failed to load club squad:", err);
+                        alert("선수 정보를 로드하는 중 에러가 발생했습니다.");
+                        clubAutofillBtn.innerHTML = originalText;
+                        clubAutofillBtn.disabled = false;
+                    });
+            });
+        }
+    });
+</script>
+{% endblock %}
