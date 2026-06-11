@@ -22,10 +22,13 @@ TEAM_KOREAN = {
     'Man City': '맨체스터 시티', 'Man Utd': '맨체스터 유나이티드', 'Newcastle': '뉴캐슬',
     'Nottingham Forest': '노팅엄 포레스트', 'Southampton': '사우샘프턴', 'Tottenham': '토트넘 홋스퍼',
     'West Ham': '웨스트햄', 'Wolves': '울버햄튼',
+    'Burnley': '번리', 'Leeds': '리즈 유나이티드', "Nott'm Forest": '노팅엄 포레스트', 'Sunderland': '선덜랜드',
+    'Spurs': '토트넘 홋스퍼', 'Luton': '루턴 타운', 'Sheffield Utd': '셰필드 유나이티드',
     'ARS': '아스널', 'AVL': '빌라', 'BOU': '본머스', 'BRE': '브렌트', 'BHA': '브라이턴',
     'CHE': '첼시', 'CRY': '팰리스', 'EVE': '에버턴', 'FUL': '풀럼', 'IPS': '입스위치',
     'LEI': '레스터', 'LIV': '리버풀', 'MCI': '맨시티', 'MUN': '맨유', 'NEW': '뉴캐슬',
-    'NFO': '노팅엄', 'SOU': '소튼', 'TOT': '토트넘', 'WHU': '웨스트햄', 'WOL': '울브스'
+    'NFO': '노팅엄', 'SOU': '소튼', 'TOT': '토트넘', 'WHU': '웨스트햄', 'WOL': '울브스',
+    'BUR': '번리', 'LEE': '리즈', 'SUN': '선덜랜드', 'LUT': '루턴', 'SHU': '셰필드'
 }
 
 # 유명 선수 한글 매핑 최적화 사전

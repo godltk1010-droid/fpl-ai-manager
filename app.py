@@ -230,6 +230,59 @@ def get_current_gameweek():
         print(f"Error getting current gameweek: {e}")
     return 1  # 실패 시 기본값 GW 1
 
+# 4-2. 차기 라운드 이적 마감 시간 조회
+def get_next_deadline_info():
+    try:
+        res = requests.get('https://fantasy.premierleague.com/api/bootstrap-static/', timeout=5)
+        res.raise_for_status()
+        data = res.json()
+        
+        # 1. 다음 라운드(is_next=True) 찾기
+        for event in data.get('events', []):
+            if event.get('is_next'):
+                return {
+                    'name': event['name'],
+                    'deadline_time': event['deadline_time']
+                }
+        
+        # 2. 다음 라운드가 없으면 미래의 마감시간 중 가장 빠른 것 찾기
+        import datetime
+        now = datetime.datetime.now(datetime.timezone.utc)
+        future_events = []
+        for event in data.get('events', []):
+            deadline_str = event.get('deadline_time')
+            if deadline_str:
+                dt = datetime.datetime.fromisoformat(deadline_str.replace('Z', '+00:00'))
+                if dt > now:
+                    future_events.append((dt, event))
+        if future_events:
+            future_events.sort(key=lambda x: x[0])
+            next_event = future_events[0][1]
+            return {
+                'name': next_event['name'],
+                'deadline_time': next_event['deadline_time']
+            }
+            
+        # 3. 모두 과거면 현재/마지막 라운드 반환
+        for event in data.get('events', []):
+            if event.get('is_current'):
+                return {
+                    'name': event['name'],
+                    'deadline_time': event['deadline_time']
+                }
+        if data.get('events'):
+            last_event = data['events'][-1]
+            return {
+                'name': last_event['name'],
+                'deadline_time': last_event['deadline_time']
+            }
+    except Exception as e:
+        print(f"Error fetching deadline time: {e}")
+    return {
+        'name': '차기 라운드',
+        'deadline_time': None
+    }
+
 # 5. 라이벌 스쿼드 모크 폴백 생성
 def generate_mock_rival_squad(user_squad_players):
     # 60% 싱크로율을 위해 9명 랜덤 선택
@@ -423,6 +476,8 @@ def dashboard():
         captain_id = lineup_result['captain']['id'] if lineup_result['captain'] else None
         expected_points = calculate_expected_points(lineup_result['starting_11'], captain_id)
 
+    deadline_info = get_next_deadline_info()
+
     return render_template('dashboard.html',
                            squad_players=squad_players,
                            starting_11=lineup_result['starting_11'] if lineup_result else [],
@@ -436,7 +491,8 @@ def dashboard():
                            expected_points=expected_points,
                            all_formations_json=json.dumps(all_formations),
                            rival_id=rival_id,
-                           rival_data=rival_data)
+                           rival_data=rival_data,
+                           deadline_info=deadline_info)
 
 @app.route('/api/sample-squad')
 def api_sample_squad():

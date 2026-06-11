@@ -2,7 +2,7 @@ import unittest
 import sqlite3
 import os
 import random
-from app import optimize_lineup, recommend_transfers, fetch_players_by_ids, generate_mock_rival_squad, get_current_gameweek, calculate_expected_points
+from app import optimize_lineup, recommend_transfers, fetch_players_by_ids, generate_mock_rival_squad, get_current_gameweek, calculate_expected_points, get_next_deadline_info
 
 class TestFPLManager(unittest.TestCase):
     
@@ -102,6 +102,15 @@ class TestFPLManager(unittest.TestCase):
         gw = get_current_gameweek()
         self.assertIsInstance(gw, int)
         self.assertTrue(gw >= 1)
+
+    def test_get_next_deadline_info(self):
+        info = get_next_deadline_info()
+        self.assertIsInstance(info, dict)
+        self.assertIn('name', info)
+        self.assertIn('deadline_time', info)
+        self.assertIsInstance(info['name'], str)
+        if info['deadline_time'] is not None:
+            self.assertIsInstance(info['deadline_time'], str)
 
     def test_api_sample_squad(self):
         from app import app
