@@ -432,7 +432,7 @@
                 
                 <div class="grid grid-cols-2 gap-4" id="bench-container">
                     {% for p in bench %}
-                    <div class="glass-panel p-3.5 rounded-2xl flex items-center gap-3 border-l-4 {% if p.position_name == 'GKP' %}border-l-brand-teal{% elif p.position_name == 'DEF' %}border-l-brand-gold{% elif p.position_name == 'MID' %}border-l-brand-teal-light{% else %}border-l-brand-gold-dark{% endif %} bg-white shadow-xl">
+                    <div class="glass-panel p-3.5 rounded-2xl flex items-center gap-3 border-l-4 {% if p.position_name == 'GKP' %}border-l-brand-teal{% elif p.position_name == 'DEF' %}border-l-brand-gold{% elif p.position_name == 'MID' %}border-l-brand-teal-light{% else %}border-l-brand-gold-dark{% endif %} bg-white shadow-xl cursor-pointer player-bench-card" data-player-id="{{ p.id }}">
                         <div class="bg-slate-100 p-2 rounded-xl text-center min-w-[32px]">
                             <span class="text-[9px] block text-slate-500 font-black">SUB</span>
                             <span class="text-xs font-bold text-slate-700">{{ loop.index }}</span>
@@ -649,6 +649,97 @@
     </div>
 </div>
 
+<!-- Player Detail Modal -->
+<div id="player-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <!-- Dim Background overlay -->
+    <div id="player-modal-overlay" class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"></div>
+    
+    <!-- Modal Content (Scouting Card) -->
+    <div class="relative w-full max-w-sm md:max-w-md bg-gradient-to-b from-[#1b492b] to-[#0d2817] border-4 border-brand-gold rounded-3xl overflow-hidden shadow-2xl z-10 transform scale-95 opacity-0 transition-all duration-300" id="player-modal-content">
+        <!-- Close Button -->
+        <button id="player-modal-close" class="absolute top-4 right-4 text-white/70 hover:text-white text-xl z-20 focus:outline-none">
+            <i class="fa-solid fa-circle-xmark"></i>
+        </button>
+        
+        <!-- Football Card Header (Glow Effect) -->
+        <div class="absolute -top-20 -left-20 w-48 h-48 bg-brand-gold rounded-full filter blur-[80px] opacity-20"></div>
+        <div class="absolute -top-20 -right-20 w-48 h-48 bg-brand-teal rounded-full filter blur-[80px] opacity-20"></div>
+
+        <div class="p-6 md:p-8 space-y-6 relative z-10 text-white">
+            <!-- Player Main Info Header -->
+            <div class="flex items-center gap-4 border-b border-white/10 pb-4">
+                <!-- Player Avatar -->
+                <div class="relative w-20 h-20 md:w-24 md:h-24 flex-shrink-0">
+                    <div class="w-full h-full rounded-full overflow-hidden border-4 border-brand-gold bg-white shadow-lg">
+                        <img id="modal-player-img" src="" alt="Player Face" class="w-full h-full object-cover object-top">
+                    </div>
+                    <!-- Live Buff Badge -->
+                    <div id="modal-live-buff-badge" class="absolute -bottom-2 -right-2 bg-green-500 text-white font-black text-[9px] px-2 py-0.5 rounded-full border border-white shadow-md animate-pulse hidden">
+                        <i class="fa-solid fa-fire text-[8px] mr-0.5"></i> 라이브 버프
+                    </div>
+                </div>
+                
+                <!-- Player Name / Title -->
+                <div class="min-w-0 flex-grow">
+                    <span id="modal-player-pos" class="inline-block text-[10px] bg-brand-gold/20 text-brand-gold border border-brand-gold/30 px-2 py-0.5 rounded-md font-black uppercase tracking-wider mb-1.5"></span>
+                    <h3 id="modal-player-name" class="text-xl md:text-2xl font-black truncate leading-tight tracking-tight text-white"></h3>
+                    <p id="modal-player-team" class="text-xs text-slate-300 font-bold mt-1"></p>
+                </div>
+            </div>
+            
+            <!-- Grid containing stats -->
+            <div class="grid grid-cols-2 gap-4">
+                <!-- Left Column: FPL Real-World Stats -->
+                <div class="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3">
+                    <h4 class="text-xs font-black text-brand-gold uppercase tracking-wider border-b border-white/5 pb-1 flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-line text-[11px]"></i> FPL 현실 데이터
+                    </h4>
+                    
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-300 font-medium">총 포인트:</span>
+                        <span id="modal-fpl-points" class="font-extrabold text-white"></span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-300 font-medium">최근 Form:</span>
+                        <span id="modal-fpl-form" class="font-extrabold text-white"></span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-300 font-medium">출전 확률:</span>
+                        <span id="modal-fpl-chance" class="font-extrabold text-white"></span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-300 font-medium">선수 가치:</span>
+                        <span id="modal-fpl-cost" class="font-extrabold text-brand-gold"></span>
+                    </div>
+                </div>
+                
+                <!-- Right Column: Virtual FM stats -->
+                <div class="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3">
+                    <h4 class="text-xs font-black text-brand-gold uppercase tracking-wider border-b border-white/5 pb-1 flex items-center gap-1.5">
+                        <i class="fa-solid fa-gamepad text-[11px]"></i> 가상 FM 능력치
+                    </h4>
+                    
+                    <!-- Dynamic FM attributes list -->
+                    <div id="modal-fm-stats-container" class="space-y-2.5">
+                        <!-- Stat items will be loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Next 3 Fixtures & FDR -->
+            <div class="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3">
+                <h4 class="text-xs font-black text-brand-gold uppercase tracking-wider border-b border-white/5 pb-1 flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-days text-[11px]"></i> 차기 3경기 일정 및 FDR 난이도
+                </h4>
+                
+                <div id="modal-fixtures-container" class="grid grid-cols-3 gap-2">
+                    <!-- Fixtures loaded dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Embedded JS to dynamically swap lineups and benched players based on formation selection -->
 <script>
     document.addEventListener('DOMContentLoaded', function() {
@@ -721,7 +812,7 @@
             }
             
             return `
-            <div class="flex flex-col items-center text-center space-y-1.5 w-16 md:w-20 relative group transition-transform duration-300 hover:scale-105">
+            <div class="flex flex-col items-center text-center space-y-1.5 w-16 md:w-20 relative group transition-transform duration-300 hover:scale-105 cursor-pointer player-pitch-card" data-player-id="${player.id}">
                 ${badgeHTML}
                 ${warningHTML}
                 <div class="relative w-12 h-12 md:w-14 md:h-14">
@@ -756,7 +847,7 @@
             }
             
             return `
-            <div class="glass-panel p-3.5 rounded-2xl flex items-center gap-3 border-l-4 ${borderClass} bg-white shadow-xl">
+            <div class="glass-panel p-3.5 rounded-2xl flex items-center gap-3 border-l-4 ${borderClass} bg-white shadow-xl cursor-pointer player-bench-card" data-player-id="${player.id}">
                 <div class="bg-slate-100 p-2 rounded-xl text-center min-w-[32px]">
                     <span class="text-[9px] block text-slate-500 font-black">SUB</span>
                     <span class="text-xs font-bold text-slate-700">${index}</span>
@@ -869,12 +960,143 @@
 
         // Initialize default points simulator on load
         updateExpectedPointsSimulator(selector.value || 'AI');
+
+        // --- Player Stats Modal Logic ---
+        const modal = document.getElementById('player-modal');
+        const modalOverlay = document.getElementById('player-modal-overlay');
+        const modalContent = document.getElementById('player-modal-content');
+        const modalClose = document.getElementById('player-modal-close');
+        
+        function getFDRBadgeHTML(fixture) {
+            const fdr = fixture.difficulty;
+            let colorClasses = '';
+            if (fdr <= 2) {
+                colorClasses = 'bg-green-600/20 text-green-400 border-green-500/30';
+            } else if (fdr === 3) {
+                colorClasses = 'bg-amber-600/20 text-amber-400 border-amber-500/30';
+            } else if (fdr === 4) {
+                colorClasses = 'bg-orange-600/20 text-orange-400 border-orange-500/30';
+            } else {
+                colorClasses = 'bg-red-600/20 text-red-400 border-red-500/30';
+            }
+            const isMockText = fixture.mock ? '<span class="text-[8px] opacity-60 block mt-0.5">예정</span>' : '';
+            return `
+            <div class="p-2 rounded-xl border text-center ${colorClasses}">
+                <span class="block text-[10px] truncate font-extrabold leading-none mb-1" title="${fixture.opponent_name}">${fixture.opponent_name}</span>
+                <span class="block text-[8px] font-semibold leading-none mb-1 opacity-80">${fixture.home_away}</span>
+                <div class="inline-block px-1 py-0.5 text-[9px] font-black bg-black/30 rounded-md">FDR ${fdr}</div>
+                ${isMockText}
+            </div>
+            `;
+        }
+        
+        function getFMStatHTML(stat, hasLiveBuff) {
+            let valColor = 'text-slate-300';
+            if (stat.value >= 15) {
+                valColor = 'text-green-400 font-black';
+            } else if (stat.value >= 11) {
+                valColor = 'text-teal-300 font-bold';
+            }
+            
+            const arrowIcon = hasLiveBuff ? '<span class="text-green-500 font-extrabold text-[10px] ml-1">▲</span>' : '';
+            return `
+            <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-300 font-semibold">${stat.name}:</span>
+                <div class="flex items-center">
+                    <span class="${valColor}">${stat.value}</span>
+                    ${arrowIcon}
+                </div>
+            </div>
+            `;
+        }
+        
+        function openPlayerModal(playerId) {
+            fetch(`/api/player-detail?player_id=${playerId}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+                    
+                    const p = data.player;
+                    document.getElementById('modal-player-img').src = `https://resources.premierleague.com/premierleague/photos/players/110x140/p${p.code}.png`;
+                    document.getElementById('modal-player-img').onerror = function() {
+                        this.onerror = null;
+                        this.src = `/static/images/fallback_face_${(p.id % 4) + 1}.png`;
+                    };
+                    
+                    document.getElementById('modal-player-name').textContent = p.web_name_ko;
+                    document.getElementById('modal-player-pos').textContent = p.position_name_ko;
+                    document.getElementById('modal-player-team').textContent = `${p.team_name_ko} (${p.team_short_name_ko})`;
+                    
+                    document.getElementById('modal-fpl-points').textContent = `${p.total_points}점`;
+                    document.getElementById('modal-fpl-form').textContent = `${p.form}점`;
+                    document.getElementById('modal-fpl-chance').textContent = `${p.chance_of_playing}%`;
+                    document.getElementById('modal-fpl-cost').textContent = `$${p.cost}M`;
+                    
+                    // Live Buff Badge
+                    const buffBadge = document.getElementById('modal-live-buff-badge');
+                    if (data.live_buff) {
+                        buffBadge.classList.remove('hidden');
+                    } else {
+                        buffBadge.classList.add('hidden');
+                    }
+                    
+                    // FM Stats
+                    const statsContainer = document.getElementById('modal-fm-stats-container');
+                    statsContainer.innerHTML = '';
+                    data.fm_stats.forEach(stat => {
+                        statsContainer.innerHTML += getFMStatHTML(stat, data.live_buff);
+                    });
+                    
+                    // Fixtures
+                    const fixturesContainer = document.getElementById('modal-fixtures-container');
+                    fixturesContainer.innerHTML = '';
+                    data.fixtures.forEach(fixture => {
+                        fixturesContainer.innerHTML += getFDRBadgeHTML(fixture);
+                    });
+                    
+                    // Show modal
+                    modal.classList.remove('hidden');
+                    setTimeout(() => {
+                        modalContent.classList.remove('scale-95', 'opacity-0');
+                        modalContent.classList.add('scale-100', 'opacity-100');
+                    }, 10);
+                })
+                .catch(err => {
+                    console.error("Error fetching player detail:", err);
+                    alert("선수 정보를 불러오는 중 오류가 발생했습니다.");
+                });
+        }
+        
+        function closePlayerModal() {
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+        
+        if (modalClose) modalClose.addEventListener('click', closePlayerModal);
+        if (modalOverlay) modalOverlay.addEventListener('click', closePlayerModal);
+        
+        // Event delegation for player cards on the pitch & bench
+        document.addEventListener('click', function(e) {
+            const card = e.target.closest('.player-pitch-card, .player-bench-card');
+            if (card) {
+                const playerId = card.getAttribute('data-player-id');
+                if (playerId) {
+                    openPlayerModal(playerId);
+                }
+            }
+        });
     });
 </script>
 {% endblock %}
 
 {%- macro player_card(p) -%}
-<div class="flex flex-col items-center text-center space-y-1.5 w-16 md:w-20 relative group transition-transform duration-300 hover:scale-105">
+<div class="flex flex-col items-center text-center space-y-1.5 w-16 md:w-20 relative group transition-transform duration-300 hover:scale-105 cursor-pointer player-pitch-card" data-player-id="{{ p.id }}">
     {% if p.id == captain.id %}
     <div class="absolute -top-1.5 -right-1.5 z-20 bg-brand-gold text-white font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center border border-white shadow-md" title="주장 (Captain)">주</div>
     {% elif p.id == vice_captain.id %}

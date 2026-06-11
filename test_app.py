@@ -190,6 +190,39 @@ class TestFPLManager(unittest.TestCase):
         expected_with_capt = expected_no_capt + 7.0
         self.assertEqual(res_with_capt, expected_with_capt)
 
+    def test_api_player_detail(self):
+        from app import app
+        client = app.test_client()
+        
+        if not self.db_exists:
+            return
+            
+        # Get a valid player ID from the database
+        conn = sqlite3.connect('fpl_database.db')
+        player = conn.execute("SELECT id FROM players LIMIT 1").fetchone()
+        conn.close()
+        
+        self.assertIsNotNone(player, "Players table must contain at least one player.")
+        player_id = player[0]
+        
+        response = client.get(f'/api/player-detail?player_id={player_id}')
+        self.assertEqual(response.status_code, 200)
+        data = response.json
+        
+        self.assertIn('player', data)
+        self.assertIn('live_buff', data)
+        self.assertIn('fm_stats', data)
+        self.assertIn('fixtures', data)
+        
+        self.assertEqual(data['player']['id'], player_id)
+        self.assertEqual(len(data['fixtures']), 3, "Fixtures list must return exactly 3 entries (mocked or real).")
+        self.assertIsInstance(data['live_buff'], bool)
+        self.assertEqual(len(data['fm_stats']), 3, "FM stats list must return exactly 3 attributes.")
+        for stat in data['fm_stats']:
+            self.assertIn('name', stat)
+            self.assertIn('value', stat)
+            self.assertTrue(1 <= stat['value'] <= 20, "FM Stat values must be capped between 1 and 20.")
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -635,6 +635,152 @@ def api_club_squad():
     player_ids = fill_squad_by_club(team_id, formation, budget)
     return jsonify({'player_ids': player_ids})
 
+@app.route('/api/player-detail')
+def api_player_detail():
+    player_id_str = request.args.get('player_id')
+    if not player_id_str:
+        return jsonify({'error': 'player_id is required'}), 400
+    try:
+        player_id = int(player_id_str)
+    except ValueError:
+        return jsonify({'error': 'Invalid player_id'}), 400
+        
+    conn = get_db_connection()
+    player_row = conn.execute('''
+        SELECT id, web_name, web_name_ko, code, team_name, team_name_ko, team_short_name, team_short_name_ko, position_name, cost, status, news, form, total_points, chance_of_playing, ep_next, team_id
+        FROM players
+        WHERE id = ?
+    ''', (player_id,)).fetchone()
+    
+    if not player_row:
+        conn.close()
+        return jsonify({'error': 'Player not found'}), 404
+        
+    player = translate_player(player_row)
+    
+    # Query all teams for mock fixtures if needed
+    teams_rows = conn.execute("SELECT id, name_ko FROM teams").fetchall()
+    team_map = {t['id']: t['name_ko'] for t in teams_rows}
+    conn.close()
+    
+    # Fetch data from FPL element-summary API
+    url = f"https://fantasy.premierleague.com/api/element-summary/{player_id}/"
+    fixtures = []
+    history = []
+    try:
+        res = requests.get(url, timeout=5)
+        if res.status_code == 200:
+            summary_data = res.json()
+            fixtures = summary_data.get('fixtures', [])
+            history = summary_data.get('history', [])
+    except Exception as e:
+        print(f"Error calling element-summary API: {e}")
+        
+    # Calculate Live Buff based on last match in history
+    goals_scored = 0
+    assists = 0
+    last_points = 0
+    live_buff = False
+    
+    if history:
+        last_match = history[-1]
+        goals_scored = last_match.get('goals_scored', 0) or 0
+        assists = last_match.get('assists', 0) or 0
+        last_points = last_match.get('total_points', 0) or 0
+        if goals_scored > 0 or assists > 0 or last_points >= 6:
+            live_buff = True
+    else:
+        # Fallback to Form
+        if (player.get('form') or 0) >= 5.0:
+            live_buff = True
+            
+    # Calculate Virtual FM Stats
+    pos = player['position_name']
+    form_val = player.get('form', 0.0) or 0.0
+    
+    if pos == 'GKP':
+        base_stats = {'반사신경': 12, '핸들링': 11, '공중볼 장악': 12}
+    elif pos == 'DEF':
+        base_stats = {'태클': 13, '위치 선정': 12, '일대일 마크': 12}
+    elif pos == 'MID':
+        base_stats = {'패스': 14, '시야': 13, '드리블': 12}
+    else:  # FWD
+        base_stats = {'골 결정력': 14, '침착성': 13, '공간 침투': 13}
+        
+    # Form modifier
+    modifier = 0
+    if form_val >= 6.0:
+        modifier = 3
+    elif form_val >= 4.0:
+        modifier = 1
+    elif form_val < 2.0:
+        modifier = -2
+        
+    # Live buff modifier (+2 to all stats)
+    if live_buff:
+        modifier += 2
+        
+    fm_stats = []
+    for attr, val in base_stats.items():
+        modified_val = max(1, min(20, val + modifier))
+        fm_stats.append({
+            'name': attr,
+            'value': modified_val,
+            'base': val
+        })
+        
+    # Next 3 Fixtures & FDR
+    next_3 = []
+    if fixtures:
+        for f in fixtures[:3]:
+            opp_id = f['opponent']
+            opp_name = team_map.get(opp_id, '알 수 없는 팀')
+            home_away = '홈' if f['is_home'] else '원정'
+            next_3.append({
+                'opponent_name': opp_name,
+                'home_away': home_away,
+                'difficulty': f['difficulty'],
+                'mock': False
+            })
+    else:
+        # Season off mock fixtures
+        import random
+        own_team_id = player.get('team_id')
+        other_teams = [t for t in teams_rows if t['id'] != own_team_id]
+        if len(other_teams) >= 3:
+            selected_opp = random.sample(other_teams, 3)
+        else:
+            selected_opp = other_teams
+            
+        for opp in selected_opp:
+            is_home = random.choice([True, False])
+            home_away = '홈' if is_home else '원정'
+            next_3.append({
+                'opponent_name': opp['name_ko'],
+                'home_away': home_away,
+                'difficulty': random.choice([2, 3, 4, 5]),
+                'mock': True
+            })
+            
+    return jsonify({
+        'player': {
+            'id': player['id'],
+            'web_name_ko': player['web_name_ko'],
+            'code': player['code'],
+            'team_name_ko': player['team_name_ko'],
+            'team_short_name_ko': player['team_short_name_ko'],
+            'position_name_ko': player['position_name_ko'],
+            'cost': player['cost'],
+            'status_ko': player['status_ko'],
+            'form': player['form'],
+            'total_points': player['total_points'],
+            'chance_of_playing': player['chance_of_playing'] if player['chance_of_playing'] is not None else 100
+        },
+        'live_buff': live_buff,
+        'fm_stats': fm_stats,
+        'fixtures': next_3
+    })
+
 @app.route('/api/sync', methods=['POST'])
 def api_sync():
     try:
